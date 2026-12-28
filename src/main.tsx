@@ -1,6 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import "./edition.css";
+import "./journey.css";
 
 const cases = [
 	[
@@ -45,6 +47,58 @@ const cases = [
 		"Los registros de lotes y documentos logísticos pasan por varios sistemas. Participo en el diseño de flujos entre ERP, Dataverse y APIs REST para que la información acompañe a cada evento.",
 		"Dynamics 365 → Dataverse → Power Automate",
 	],
+];
+const stages: [string, string, string, string, number][] = [
+	[
+		"Understand the process",
+		"Entender el proceso",
+		"We walk through the task together. Which decision is hard to make, and what information is missing when you need it?",
+		"Recorremos juntos la tarea. ¿Qué decisión cuesta tomar y qué información falta justo en ese momento?",
+		4,
+	],
+	[
+		"Map the experience",
+		"Dibujar la experiencia",
+		"We put the workflow on paper: who starts it, what appears on screen and where someone needs to step in.",
+		"Dibujamos el recorrido: quién inicia la tarea, qué aparece en pantalla y en qué punto necesita intervenir una persona.",
+		5,
+	],
+	[
+		"Design the architecture",
+		"Diseñar la arquitectura",
+		"I map the data sources, define the service boundaries and identify which operations each user can perform.",
+		"Trazo el origen de los datos, delimito los servicios y defino qué operaciones puede realizar cada usuario.",
+		3,
+	],
+	[
+		"Build and connect",
+		"Construir e integrar",
+		"I connect the interface to the systems behind it. We review a working sequence together and adjust it against the real process.",
+		"Conecto la interfaz con los sistemas que la alimentan. Revisamos una secuencia funcional y la ajustamos al proceso real.",
+		2,
+	],
+	[
+		"Test the exceptions",
+		"Probar las excepciones",
+		"We try the awkward inputs as well as the expected ones. What happens when a table continues on the next page or a required field is missing?",
+		"Probamos también los casos difíciles. ¿Qué pasa cuando una tabla continúa en otra página o falta un campo obligatorio?",
+		1,
+	],
+	[
+		"Deploy and hand over",
+		"Desplegar y acompañar",
+		"I bring the application into its operating environment and review the complete workflow with its users, from signing in to making a planning decision.",
+		"Llevo la aplicación a su entorno de uso y repaso el flujo completo con quienes van a utilizarla, desde iniciar sesión hasta tomar una decisión de planificación.",
+		0,
+	],
+];
+const stageMarks = [
+	"M9 29Q15 7 28 20T55 11 M9 33H55",
+	"M6 9h20v18H6z M33 16h24v18H33z",
+	"M4 13l28-10 28 10-28 10z M4 21l28 10 28-10 M4 28l28 10 28-10",
+	"M19 9 7 20l12 11 M45 9l12 11-12 11 M36 5l-8 30",
+	"M8 11h20 M8 21h15 M8 31h21 M33 21l8 8 15-19",
+	"M7 32h49 M13 26l12-12 9 6L53 5 M42 5h11v11",
 ];
 function Schedule({ es }: { es: boolean }) {
 	const [hours, setHours] = useState(8);
@@ -96,8 +150,61 @@ function Schedule({ es }: { es: boolean }) {
 	);
 }
 function App() {
+	const journey = useRef<HTMLOListElement>(null);
+	const [currentStage, setCurrentStage] = useState(-1);
+	useEffect(() => {
+		const list = journey.current;
+		if (!list) return;
+		const cards = Array.from(list.children);
+		let frame = 0;
+		function update() {
+			frame = 0;
+			if (!list) return;
+			const bounds = list.getBoundingClientRect();
+			const cursor = window.innerHeight / 2;
+			const progress = Math.max(
+				0,
+				Math.min(1, (cursor - bounds.top) / bounds.height),
+			);
+			let current = -1;
+			for (const [index, card] of cards.entries()) {
+				if (card.getBoundingClientRect().top + 50 <= cursor) current = index;
+			}
+			list.style.setProperty("--progress", String(progress));
+			setCurrentStage(current);
+		}
+		function schedule() {
+			if (!frame) frame = requestAnimationFrame(update);
+		}
+		const observer = new ResizeObserver(schedule);
+		for (const element of [list, ...cards, document.body])
+			observer.observe(element);
+		window.addEventListener("scroll", schedule, { passive: true });
+		window.addEventListener("resize", schedule);
+		update();
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("scroll", schedule);
+			window.removeEventListener("resize", schedule);
+			cancelAnimationFrame(frame);
+		};
+	}, []);
+	const header = useRef<HTMLElement>(null);
+	useEffect(() => {
+		const node = header.current;
+		if (!node) return;
+		const update = () =>
+			document.documentElement.style.setProperty(
+				"--header-height",
+				`${node.offsetHeight}px`,
+			);
+		update();
+		const observer = new ResizeObserver(update);
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, []);
 	const [es, setEs] = useState(localStorage.lang === "es");
-	const [light, setLight] = useState(localStorage.theme === "light");
+	const [light, setLight] = useState(localStorage.theme !== "dark");
 	const t = (en: string, sp: string) => (es ? sp : en);
 	useEffect(() => {
 		document.documentElement.lang = es ? "es" : "en";
@@ -110,12 +217,12 @@ function App() {
 			<a className="skip" href="#main">
 				{t("Skip to content", "Saltar al contenido")}
 			</a>
-			<header>
+			<header ref={header}>
 				<a className="brand" href="#main">
 					<img src="./icon.svg" width="32" height="32" alt="" /> CSGM
 				</a>
 				<nav>
-					<a href="#work">{t("Projects", "Proyectos")}</a>
+					<a href="#work">{t("Process", "Proceso")}</a>
 					<a href="#about">{t("About", "Perfil")}</a>
 					<button type="button" onClick={() => setEs(!es)}>
 						{es ? "English" : "Español"}
@@ -147,49 +254,63 @@ function App() {
 							)}
 						</p>
 						<a className="cta" href="#work">
-							{t("Explore selected work", "Explorar proyectos")} ↓
+							{t("Explore the process", "Ver el recorrido")} ↓
 						</a>
 					</div>
 					<div className="architecture">
 						<img
-							src="./architecture.svg"
+							src="./surface.svg"
 							alt={t(
-								"Exploded view of application, services and data layers",
-								"Vista por capas de aplicación, servicios y datos",
+								"Folded ribbon drawn from fine violet contours",
+								"Cinta plegada dibujada con líneas violetas",
 							)}
 						/>
-						<code>React / FastAPI / Fabric</code>
 					</div>
 				</section>
 				<section id="work">
 					<small>
-						{t("ENGINEERING IN PRACTICE", "INGENIERÍA EN LA PRÁCTICA")}
+						{t("THE DEVELOPMENT PROCESS", "EL PROCESO DE DESARROLLO")}
 					</small>
-					<h2>{t("Selected work", "Proyectos destacados")}</h2>
-					<div className="case-grid">
-						{cases.map(([en, sp, desc, tr, flow], i) => (
-							<article key={en}>
-								<small>
-									{
-										[
-											"Dynamics 365 F&O",
-											"Azure AI",
-											"Cognex DataMan",
-											"Microsoft Fabric",
-											"T-SQL",
-											"Power Platform",
-										][i]
-									}
-								</small>
-								<h3>{t(en, sp)}</h3>
-								<div>
-									<p>{t(desc, tr)}</p>
-									<code>{flow}</code>
-									{i === 0 && <Schedule es={es} />}
-								</div>
-							</article>
-						))}
-					</div>
+					<h2>
+						{t("From first question", "De la primera pregunta")}
+						<br />
+						<em>{t("to launch.", "al despliegue.")}</em>
+					</h2>
+					<p className="journey-intro">
+						{t(
+							"Whether the interface lives on a desktop or a phone, I start with the people who will use it. Here’s how I work with you through each decision, illustrated by my industrial projects.",
+							"Tanto si la aplicación se usa en un ordenador como en un móvil, empiezo por quienes van a utilizarla. Así te acompaño en cada decisión, con ejemplos de mis proyectos industriales.",
+						)}
+					</p>
+					<ol className="journey" ref={journey}>
+						{stages.map(([en, sp, copy, tr, caseIndex], i) => {
+							const project = cases[caseIndex];
+							return (
+								<li
+									key={en}
+									aria-current={currentStage === i ? "step" : undefined}
+									data-reached={i <= currentStage}
+								>
+									<div className="stage-shell">
+										<div className="stage-label">
+											<small>{String(i + 1).padStart(2, "0")} / 06</small>
+											<svg aria-hidden="true" viewBox="0 0 64 40">
+												<path d={stageMarks[i]} />
+											</svg>
+										</div>
+										<h3>{t(en, sp)}</h3>
+										<p>{t(copy, tr)}</p>
+										<details>
+											<summary>{t(project[0], project[1])}</summary>
+											<p>{t(project[2], project[3])}</p>
+											<code>{project[4]}</code>
+											{caseIndex === 0 && <Schedule es={es} />}
+										</details>
+									</div>
+								</li>
+							);
+						})}
+					</ol>
 				</section>
 				<section id="about">
 					<small>{t("BACKGROUND", "TRAYECTORIA")}</small>
